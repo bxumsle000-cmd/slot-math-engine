@@ -1,5 +1,5 @@
 """
-simulator/session_ml.py - 多線玩家旅程模擬模組（5×3 格式）
+simulator/player_journey.py - 多線玩家旅程模擬模組（5×3 格式）
 
 模擬多位玩家在多線老虎機上的完整遊戲旅程：
 每局押 num_lines 個單位，中獎時收回 total_multiplier 個單位；

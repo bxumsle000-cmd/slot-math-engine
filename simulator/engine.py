@@ -50,12 +50,19 @@ class SimulationResult:
         theoretical_rtp: 理論 RTP（由 calculator 精確計算，每線標準化）
         abs_error: 絕對誤差（百分點）
         error_pct: 相對誤差百分比
+        std_error: 模擬 RTP 的標準誤（百分點），衡量「純抽樣運氣」造成的誤差大小
+        z_score: 誤差是標準誤的幾倍（abs_error / std_error），|z| ≤ 1.96 即在 95% 信賴區間內
     """
     num_games: int          # 模擬總局數
     simulated_rtp: float    # 模擬 RTP（每線標準化 = 總賠付 / (局數 × 線數)）
     theoretical_rtp: float  # 理論 RTP（每線標準化，由枚舉法精確計算）
     abs_error: float        # 兩個 RTP 數值的絕對差（百分點）
     error_pct: float        # 相對誤差百分比（abs_error / theoretical_rtp × 100）
+    std_error: float        # 模擬 RTP 標準誤（百分點）= 每局每線賠付標準差 / √局數 × 100
+    z_score: float          # 誤差 / 標準誤：≤ 1.96 代表誤差可由抽樣運氣解釋（95% 信賴水準）
+
+
+Z_95: float = 1.96  # 95% 信賴區間對應的常態分佈臨界值：|z| ≤ 1.96 的機率為 95%
 
 
 def spin(  # 模擬一局多線旋轉，回傳完整結果
@@ -127,9 +134,12 @@ def run_simulation(  # 執行 N 局多線模擬，回傳彙總結果
     if seed is not None:
         random.seed(seed)
 
-    total_payout = 0
+    total_payout = 0     # 累計總賠付（倍率），用來算平均 → 模擬 RTP
+    total_payout_sq = 0  # 累計「每局賠付的平方」，用來算變異數 → 標準誤
     for _ in range(num_games):
-        total_payout += spin().total_multiplier  # 每局累加所有中獎付線的賠付
+        m = spin().total_multiplier  # 這局所有中獎付線的賠付合計
+        total_payout += m
+        total_payout_sq += m * m
 
     num_lines = len(PAYLINES)  # 付線數，動態讀取
     # 模擬 RTP = 總賠付 / 總押注，總押注 = 局數 × 線數（每線押 1 單位）
@@ -138,8 +148,16 @@ def run_simulation(  # 執行 N 局多線模擬，回傳彙總結果
     theoretical: RTPResult = calculate_rtp()
     theoretical_rtp = theoretical.rtp_per_line  # 理論每線 RTP，與模擬 RTP 同單位
 
-    abs_error = abs(simulated_rtp - theoretical_rtp) * 100  # 轉成百分點，方便判斷 < 0.1pp 是否達標
+    abs_error = abs(simulated_rtp - theoretical_rtp) * 100  # 轉成百分點
     error_pct = abs(simulated_rtp - theoretical_rtp) / theoretical_rtp * 100  # 相對誤差：絕對差 / 理論值
+
+    # 標準誤：模擬 RTP 是 num_games 個獨立樣本的平均，其抽樣誤差 ≈ 標準差 / √局數
+    #   變異數 = E[X²] − (E[X])²，X = 每局「每線」賠付 = total_multiplier / 線數
+    #   例：標準差 ≈ 3.98、局數 = 1,000,000 → 標準誤 ≈ 3.98 / 1000 = 0.00398 = 0.398 個百分點
+    mean_sq = total_payout_sq / num_games / (num_lines ** 2)         # E[X²]（每線標準化）
+    variance = max(mean_sq - simulated_rtp ** 2, 0.0)                 # 變異數；max 防浮點誤差變負
+    std_error = (variance ** 0.5) / (num_games ** 0.5) * 100          # 標準誤，轉成百分點
+    z_score = abs_error / std_error if std_error > 0 else 0.0         # 誤差相當於幾個標準誤
 
     return SimulationResult(
         num_games=num_games,
@@ -147,6 +165,8 @@ def run_simulation(  # 執行 N 局多線模擬，回傳彙總結果
         theoretical_rtp=theoretical_rtp,
         abs_error=abs_error,
         error_pct=error_pct,
+        std_error=std_error,
+        z_score=z_score,
     )
 
 
@@ -157,15 +177,23 @@ def print_simulation_report(result: SimulationResult) -> None:  # 印出多線�
     Args:
         result: run_simulation 的回傳值
     """
-    ok = "✅ 達標" if result.abs_error < 0.1 else "❌ 未達標（目標 < 0.1 個百分點）"
+    # 判定標準：誤差是否落在 95% 信賴區間內（|z| ≤ 1.96）
+    # 不用固定門檻（如 0.1pp），因為可接受的誤差取決於局數與遊戲波動度
+    ok = (
+        "✅ 一致（在 95% 信賴區間內）"
+        if result.z_score <= Z_95
+        else "❌ 超出 95% 信賴區間，請檢查模型"
+    )
     print("=" * 60)
     print("  多線老虎機模擬 RTP vs 理論 RTP 對比報告")
     print("=" * 60)
     print(f"  模擬局數   ：{result.num_games:>12,} 局")
     print(f"  模擬 RTP   ：{result.simulated_rtp * 100:>11.4f}%  （每線標準化）")
     print(f"  理論 RTP   ：{result.theoretical_rtp * 100:>11.4f}%  （每線標準化）")
-    print(f"  絕對誤差   ：{result.abs_error:>11.6f} 百分點  {ok}")
+    print(f"  絕對誤差   ：{result.abs_error:>11.6f} 百分點")
     print(f"  相對誤差   ：{result.error_pct:>11.4f}%")
+    print(f"  標準誤     ：{result.std_error:>11.6f} 百分點（95% 區間 ±{Z_95 * result.std_error:.4f}）")
+    print(f"  誤差 / 標準誤：{result.z_score:>9.2f} 倍  {ok}")
     print("=" * 60)
 
 

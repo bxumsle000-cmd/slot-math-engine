@@ -36,7 +36,7 @@ from simulator.markov_sim import (
     analyze_freespin_distribution,
     analyze_freespin_volatility,
 )
-from simulator.session_ml import PlayerJourneyResult, simulate_player_journeys
+from simulator.player_journey import PlayerJourneyResult, simulate_player_journeys
 
 # ── 頁面設定 ──────────────────────────────────────────────────────────────────
 
