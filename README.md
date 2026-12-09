@@ -5,7 +5,7 @@
 
 ### 🔗 線上 Demo（已部署於 Railway）
 
-**https://web-production-26e50.up.railway.app/**
+**https://web-production-9005aee0.up.railway.app/**
 
 用 Google 帳號登入即可遊玩，首次登入自動建立帳號並贈送 1000 金幣。
 
@@ -117,7 +117,7 @@ PYTHONPATH=. .venv/bin/streamlit run dashboard/app.py
 web: uvicorn game_api.main:app --host 0.0.0.0 --port $PORT
 ```
 
-線上版本：**https://web-production-26e50.up.railway.app/**
+線上版本：**https://web-production-9005aee0.up.railway.app/**
 （環境變數 DB_* / JWT_SECRET / GOOGLE_CLIENT_ID 在 Railway 後台設定；Google OAuth 的 Authorized JavaScript origins 需加入該網域）
 
 ### 直接看數學引擎（不需資料庫）
