@@ -7,7 +7,7 @@
 
 // ── Google 登入設定 ───────────────────────────────────────────────
 // 本站的 Google OAuth Client ID，需與後端 .env 的 GOOGLE_CLIENT_ID 相同
-const GOOGLE_CLIENT_ID = "982303414279-73eq3lnr4p7tgfqe2ctt0ligfmdhs9io.apps.googleusercontent.com";
+const GOOGLE_CLIENT_ID = "729654620052-0elgc1h0u17k1n3dki1vmeojb3vba6c2.apps.googleusercontent.com";
 
 // ── 當前玩家資料（登入後填入） ────────────────────────────────────
 let currentPlayer = null;
